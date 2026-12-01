@@ -5,7 +5,9 @@ program written in Rust. It works on your own computer, with no account and no t
 
 ## Download
 
-**[Download PdfCraft for Windows x64 (installer, .msi)](https://github.com/killergan/pdfcraft/releases/download/installer/pdfcraft-windows-x64.msi)**
+**[Download PdfCraft for Windows x64 (setup .exe)](https://github.com/killergan/pdfcraft/releases/download/installer/pdfcraft-windows-x64-setup.exe)**
+
+For IT deployment: [MSI package](https://github.com/killergan/pdfcraft/releases/download/installer/pdfcraft-windows-x64.msi).
 
 Prefer no installation? [Portable version (.zip)](https://github.com/killergan/pdfcraft/releases/download/installer/pdfcraft-windows-x64-portable.zip): unzip it into a folder you can write to and run `pdfcraft.exe`.
 

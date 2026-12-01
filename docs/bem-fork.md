@@ -7,9 +7,13 @@ Keep this list short: every line is something a merge from upstream can conflict
 
 | What | Where |
 |---|---|
+| No ArtCraft logos (the brand licence requires modified versions to remove them); plain-text credit in About | `crates/ui-egui/src/dialogs/about.rs`, `docs/brand/` |
+| Upstream's own updater (`craft_update`) is never started, as it would install upstream's build over this one. Help > Check for updates opens this fork's releases | `crates/ui-egui/src/platform/updates.rs`, `apps/pdfcraft/src/main.rs` |
+| Installer option, on by default: make PdfCraft the default PDF app (`INSTALLPDFDEFAULT=0` skips it) | `packaging/windows/pdfcraft.wxs`, `installer-ui.wxs`, `test-msi.ps1` |
+| `pdfcraft-setup.exe`, the MSI wrapped in one executable | `packaging/windows/bem-setup.wxs` |
 | No Discord button in the top bar, no community card on the home screen. The Help menu and About dialog keep the community links | `crates/ui-egui/src/chrome.rs`, `crates/ui-egui/src/home.rs` |
 | App icon: PDF-red tile, white capital A, small BEM under it. The Windows PDF file icon has a red badge | `assets/app-icon/*`, `ATTRIBUTION.toml` |
-| Documents open as just the page: Tools panel and side pane closed, whatever was open before (`PdfCraftApp::close_panels_on_open`, turned on by the desktop app) | `crates/ui-egui/src/lib.rs` (`finish_open`), `apps/pdfcraft/src/main.rs` |
+| Documents open as just the page: Tools panel and side pane closed, whatever was open before (`PdfCraftApp::close_panels_on_open`, turned on by the desktop app) | `crates/ui-egui/src/app/files.rs` (`finish_open`), `apps/pdfcraft/src/main.rs` |
 | Silent self-update from this fork's releases (Windows) | `apps/pdfcraft/src/autoupdate.rs`, `.github/workflows/bem-release.yml` |
 
 ## How updating works
@@ -65,3 +69,11 @@ whoever runs it).
 
 Upstream's README says "no telemetry". The update check is one request to the GitHub API
 (it sends the app name and version in the User-Agent, like any HTTP client).
+
+## GitHub Actions
+
+Upstream's workflows (CI, FreeBSD, packaging lint, Windows ARM64 and the rest) are **disabled** in
+this fork (Actions tab, or `gh workflow disable`). They test upstream for upstream's team: they take
+hours, depend on whatever lints and advisories are current that day, and failed here for reasons
+unrelated to the fork. Only `BEM release` is meant to run. A new workflow arriving from upstream
+shows up enabled and needs disabling too.

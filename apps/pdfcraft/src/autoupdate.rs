@@ -114,8 +114,18 @@ fn beside(exe: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(name)
 }
 
+/// The certificate authorities the operating system trusts.
+fn os_roots() -> Result<ureq::tls::RootCerts, String> {
+    let found = rustls_native_certs::load_native_certs();
+    let certs: Vec<ureq::tls::Certificate<'static>> = found.certs.iter().map(|c| ureq::tls::Certificate::from_der(c.as_ref()).to_owned()).collect();
+    if certs.is_empty() {
+        return Err("no trusted certificates found on this system".into());
+    }
+    Ok(ureq::tls::RootCerts::new_with_certs(&certs))
+}
+
 fn agent(timeout: Duration) -> Result<ureq::Agent, String> {
-    let roots = crate::updates::os_roots()?;
+    let roots = os_roots()?;
     Ok(ureq::Agent::config_builder()
         .timeout_global(Some(timeout))
         .tls_config(ureq::tls::TlsConfig::builder().root_certs(roots).build())

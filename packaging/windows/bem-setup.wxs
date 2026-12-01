@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BEM fork: pdfcraft-setup.exe, the MSI from package.ps1 in one downloadable .exe. It shows the MSI's
+     own dialogs (including the default-PDF-app checkbox). After package.ps1:
+       wix extension add -g WixToolset.BootstrapperApplications.wixext/5.0.2
+       wix build packaging/windows/bem-setup.wxs -arch x64 -ext WixToolset.BootstrapperApplications.wixext
+         -d Version=1.2.3 -d Msi=path\to.msi -o pdfcraft-windows-x64-setup.exe -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal">
+  <Bundle Name="PdfCraft (BEM build)" Version="$(var.Version)" Manufacturer="BEM" UpgradeCode="7D2F1B7E-3C4A-4E0B-9C61-0E5A2B9F4D17"
+      IconSourceFile="$(sys.SOURCEFILEDIR)..\..\assets\app-icon\pdfcraft.ico">
+    <BootstrapperApplication>
+      <bal:WixInternalUIBootstrapperApplication />
+    </BootstrapperApplication>
+    <Chain>
+      <!-- WiX warns (WIX1133) that the MSI can be per-user or per-machine; the bundle treats it as
+           per-machine, its default, and ALLUSERS can't be authored here. Use the MSI for per-user. -->
+      <MsiPackage SourceFile="$(var.Msi)" bal:PrimaryPackageType="default" />
+    </Chain>
+  </Bundle>
+</Wix>

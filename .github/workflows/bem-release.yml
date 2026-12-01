@@ -134,7 +134,7 @@ jobs:
         run: |
           test -n "$SIGNING_KEY" || { echo "secret BEM_UPDATE_SIGNING_KEY is not set"; exit 1; }
           cd dist
-          test "$(ls | wc -l)" = 1 && test -f pdfcraft-windows-x86_64.exe
+          test "$(find . -type f | wc -l)" = 1 && test -f pdfcraft-windows-x86_64.exe
           sha256sum pdfcraft-windows-x86_64.exe > pdfcraft-windows-x86_64.exe.sha256
           # The build number goes inside the signed bytes: the release tag is not signed, so
           # without this an old signed build could be re-published under a newer tag.
