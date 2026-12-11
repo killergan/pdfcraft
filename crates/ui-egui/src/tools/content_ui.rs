@@ -207,11 +207,36 @@ impl PartialEq for DraftPaint {
     }
 }
 
+/// The editor a canvas click closed, until the corresponding document edit succeeds.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct QueuedText {
+    pub(crate) done: bool,
+    draft: TextDraft,
+    edit: Edit,
+    select_added: Option<(usize, usize)>,
+}
+
+impl QueuedText {
+    pub(crate) fn included_in(&self, edit: &Edit) -> bool {
+        *edit == self.edit || matches!(edit, Edit::Batch { edits, .. } if edits.iter().any(|e| self.included_in(e)))
+    }
+
+    pub(crate) fn restore(mut self, cv: &mut ContentView) {
+        self.draft.focus = true;
+        cv.selected = self.draft.index.map(|index| (self.draft.page, index));
+        cv.draft = Some(self.draft);
+        cv.select_added = self.select_added;
+        cv.done = false;
+        cv.drawn = None;
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ContentView {
     /// The selected added item: (page, index among the page's items).
     pub selected: Option<(usize, usize)>,
     pub draft: Option<TextDraft>,
+    pub(crate) queued: Option<QueuedText>,
     /// Select the item an add creates (the page's item count before it).
     pub select_added: Option<(usize, usize)>,
     /// Done was pressed on the open box: the page body returns to Select ([`ContentView::take_done`]).
@@ -239,6 +264,15 @@ impl ContentView {
             content.painter.rect_filled(drawn.paper, CornerRadius::ZERO, Color32::WHITE);
         }
         content.painter.galley(drawn.origin, Arc::clone(&drawn.galley), Color32::BLACK);
+    }
+
+    /// Hand a canvas edit to the end-of-frame queue, retaining typing through the engine's result.
+    pub(crate) fn queue_draft(&mut self, added: &[Added]) -> Option<Edit> {
+        let draft = self.draft.clone()?;
+        let select_added = self.select_added;
+        let edit = self.finish_draft(added)?;
+        self.queued = Some(QueuedText { done: std::mem::take(&mut self.done), draft, select_added, edit: edit.clone() });
+        Some(edit)
     }
 
     pub(crate) fn finish_draft(&mut self, added: &[Added]) -> Option<Edit> {
@@ -511,7 +545,7 @@ pub(crate) fn added_press(session: &mut PageSession, doc: &Document, pages: &[Pl
             if cv.hold_blocked() || cv.draft.as_ref().is_some_and(|d| d.page == page && d.index == Some(index)) {
                 return None;
             }
-            let typed = cv.finish_draft(added);
+            let typed = cv.queue_draft(added);
             let mut draft = TextDraft::new(page, Some(index), text.rect, text.text.clone(), text.clone());
             draft.focus = true;
             cv.draft = Some(draft);
@@ -534,13 +568,20 @@ pub(crate) struct AddTextTool<'a> {
     doc: &'a Document,
     pages: &'a [PlacedPage],
     style: &'a AddedText,
+    font_page: Option<(pdfcraft_engine::DocId, usize)>,
 }
 
 impl<'a> AddTextTool<'a> {
     /// The tool over the session's content, writing the text kept by a click to `session.pending_edit`, with
     /// `pages` as the body placed them and `style` for the new text.
-    pub(crate) fn new(session: &'a mut PageSession, doc: &'a Document, pages: &'a [PlacedPage], style: &'a AddedText) -> Self {
-        AddTextTool { session, doc, pages, style }
+    pub(crate) fn new(
+        session: &'a mut PageSession,
+        doc: &'a Document,
+        pages: &'a [PlacedPage],
+        style: &'a AddedText,
+        font_page: Option<(pdfcraft_engine::DocId, usize)>,
+    ) -> Self {
+        AddTextTool { session, doc, pages, style, font_page }
     }
 
     /// The box a click at `at` (screen) on `page` starts.
@@ -554,11 +595,14 @@ impl<'a> AddTextTool<'a> {
         }
         // A click elsewhere keeps the text being typed and starts a new box (#74). The editor ends its
         // session on the same background press, so whichever runs first finds the other done.
-        let typed = cv.finish_draft(added);
+        let typed = cv.queue_draft(added);
         // The Format panel styles the new text, not the box just kept.
         (cv.selected, cv.select_added) = (None, None);
         let at = frame.display(at);
         let mut style = self.style.clone();
+        if self.font_page != Some((self.doc.id, page)) {
+            style.font_resource = None;
+        }
         style.text.clear();
         let page_width = self.doc.info.pages.get(page).map_or(f64::INFINITY, |p| p.width as f64);
         let rect = [at[0], at[1] - style.size * 1.2, (at[0] + 200.0).min(page_width), at[1]];
@@ -1074,8 +1118,7 @@ fn draft_session(
     }
     cv.done |= done;
     cv.drawn = None;
-    let draft = cv.draft.take()?;
-    finish(cv, draft, doc.added())
+    cv.queue_draft(doc.added())
 }
 
 /// Grows the draft's box to hold its text where the page would wrap it, remembering the answer for

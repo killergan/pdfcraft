@@ -191,6 +191,7 @@ impl PdfCraftApp {
             fill_text_size: Some(self.fill_text_size),
             fill_text_color: Some(self.fill_text_color),
             show_page_edge_shadows: Some(self.show_page_edge_shadows),
+            show_rulers: Some(self.show_rulers),
             fill_text_border: Some(self.fill_text_default.width),
             fill_text_border_shape: Some(self.fill_text_default.shape.name().to_string()),
             // Absent is "the text's colour": TOML has no null.
@@ -227,6 +228,7 @@ impl PdfCraftApp {
             self.comment_prefs.font_sizes().map(|(t, size)| serde_json::json!({ "tool": t.command(), "font_size": size })).collect();
         let comment = settings::Comment { comment_styles: json_text(&styles), comment_font_sizes: json_text(&font_sizes) };
         let signature = settings::Signature {
+            pad_coordinates: Some(true),
             signatures: Some({
                 let mut slots = craft::review::ui::signature::SignatureSettings::default();
                 slots.signature = self.signature.clone();
@@ -511,6 +513,9 @@ impl PdfCraftApp {
         if let Some(show) = b.show_page_edge_shadows {
             self.show_page_edge_shadows = show;
         }
+        if let Some(show) = b.show_rulers {
+            self.show_rulers = show;
+        }
         if let Some(width) = b.fill_text_border.and_then(fill_sign::valid_text_border) {
             self.fill_text_default.width = width;
         }
@@ -616,9 +621,9 @@ impl PdfCraftApp {
 
     /// Saved signatures, stamps, actions and trusted certificates.
     fn apply_signature(&mut self, s: &settings::Signature) {
-        if let Some(slots) = &s.signatures {
-            self.signature = slots.signature.clone();
-            self.initials = slots.initials.clone();
+        if let Some(slots) = s.restored_slots() {
+            self.signature = slots.signature;
+            self.initials = slots.initials;
         }
         // An unreadable choice (a damaged image) falls back to the name.
         self.sign_graphic = s.sign_graphic.clone().unwrap_or_default();
