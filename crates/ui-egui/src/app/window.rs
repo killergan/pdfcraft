@@ -11,6 +11,7 @@ impl PdfCraftApp {
     /// (or loses it again). The backend is the one winit opens by default, as at start-up; the
     /// host sends nothing when the decision is unchanged.
     pub fn set_title_bar_choice(&self, ctx: &egui::Context, pref: TitleBarPref) {
+        let pref = if self.requires_native_frame { TitleBarPref::System } else { pref };
         let decision = policy::decide_for(Prefix::new("PDFCRAFT"), Backend::from_env(), pref);
         WindowHost::of(ctx).set_root_frame(decision);
     }
@@ -19,6 +20,9 @@ impl PdfCraftApp {
     /// was framed for another frame for each setting. It doesn't on the web, on a tiling
     /// compositor, or where `PDFCRAFT_TITLEBAR` decides; nor before the window's frame is known.
     pub(crate) fn system_title_bar_available(&self, ctx: &egui::Context) -> bool {
+        if self.requires_native_frame {
+            return false;
+        }
         let Some(desktop) = WindowHost::of(ctx).desktop() else { return false };
         let env = std::env::var(Prefix::new("PDFCRAFT").var_name()).or_else(|_| std::env::var(Prefix::default().var_name())).ok();
         let frame = |pref| {
@@ -48,9 +52,25 @@ impl PdfCraftApp {
         self.screen_mode = mode;
     }
 
-    /// Enter or leave full-screen reading (Acrobat: View ▸ Full Screen Mode, ⌘L).
+    /// Enter or leave full-screen reading (Acrobat: View ▸ Full Screen Mode, ⌘L). Leaving it goes
+    /// back to the mode it was entered from.
     pub fn set_full_screen(&mut self, on: bool) {
-        self.set_screen_mode(if on { ScreenMode::FullScreen } else { ScreenMode::Standard });
+        if on && !self.full_screen() {
+            self.screen_mode_before_full_screen = self.screen_mode;
+        }
+        let mode = if on { ScreenMode::FullScreen } else { std::mem::take(&mut self.screen_mode_before_full_screen) };
+        self.set_screen_mode(mode);
+    }
+
+    /// F11: the window fills the screen and keeps its menu bar and panels, or goes back to a
+    /// standard window (#7954). In full screen mode it leaves that mode instead.
+    pub fn toggle_full_screen_with_menu_bar(&mut self) {
+        let mode = match self.screen_mode {
+            ScreenMode::Standard => ScreenMode::FullScreenWithMenuBar,
+            _ => ScreenMode::Standard,
+        };
+        self.screen_mode_before_full_screen = ScreenMode::Standard;
+        self.set_screen_mode(mode);
     }
 
     /// Reacts to the screen mode as it stands after the shell's pass, whoever wrote it: every
